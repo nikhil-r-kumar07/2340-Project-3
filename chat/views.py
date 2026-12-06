@@ -193,6 +193,41 @@ def manage_sources(request):
     })
 
 
+def administrator_dashboard(request):
+    if not request.user.is_authenticated or not request.user.is_superuser:
+        raise PermissionDenied
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "clear":
+                rag.reset_store()
+                messages.success(request, "Knowledge base cleared. Original sources were kept.")
+            elif action == "reload":
+                call_command("ingest")
+                messages.success(request, "Knowledge base reloaded from all configured sources.")
+            else:
+                messages.error(request, "Choose a valid knowledge base action.")
+        except Exception as error:
+            logger.exception("Administrator knowledge base action failed: %s", action)
+            messages.error(request, f"Knowledge base action failed: {error}")
+        return redirect("administrator_dashboard")
+
+    try:
+        indexed_chunk_count = rag.get_collection().count()
+        index_count_available = True
+    except Exception as error:
+        logger.exception("Could not read the indexed chunk count")
+        indexed_chunk_count = None
+        index_count_available = False
+        messages.error(request, f"Could not read the indexed chunk count: {error}")
+
+    return render(request, "chat/administrator_dashboard.html", {
+        "indexed_chunk_count": indexed_chunk_count,
+        "index_count_available": index_count_available,
+    })
+
+
 def _append_preprocessing_args(command_args, cleaned_data, submitted_data):
     for field in PREPROCESSING_BOOLEAN_FIELDS:
         if field in submitted_data:

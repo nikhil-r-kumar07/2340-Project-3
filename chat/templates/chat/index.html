@@ -12,6 +12,11 @@
   {% else %}
     <a href="{% url 'developer_login' %}" class="btn btn-secondary">Developer login</a>
   {% endif %}
+  {% if request.user.is_superuser %}
+    <a href="{% url 'administrator_dashboard' %}" class="btn btn-secondary">Administrator dashboard</a>
+  {% else %}
+    <a href="{% url 'administrator_login' %}" class="btn btn-secondary">Administrator login</a>
+  {% endif %}
   <button type="button" id="new-chat" class="btn btn-secondary">New chat</button>
 {% endblock %}
 

@@ -10,6 +10,7 @@ CS 2340 Project 3.
 - **Story 4:** each answer lists the documents and pages it came from, with links to them.
 - **Story 8:** bigger text (Normal / Large / Extra large) and a high-contrast mode, saved for each visitor.
 - **Story 9:** a "Read aloud" button under each answer that reads it out loud.
+- **Story 11:** administrators can clear and reload the indexed knowledge base.
 
 
 ## Tech stack
@@ -38,6 +39,10 @@ Developers can sign in at http://127.0.0.1:8000/developer/login/ with their
 staff account; this is separate from Django Admin. After signing in, the chat
 header shows **Manage Sources** and **Developer logout**. Anonymous
 visitors and non-staff accounts receive a 403 response at `/sources/`.
+Administrators can sign in separately at `/administrator/login/` with a
+superuser account, then use the administrator dashboard to clear indexed
+passages or reload the configured sources. Clearing the index does not delete
+the original documents or `data/sources.json`.
 
 
 ### Why `--no-deps` for ChromaDB?

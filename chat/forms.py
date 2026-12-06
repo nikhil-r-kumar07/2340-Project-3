@@ -22,6 +22,16 @@ class DeveloperAuthenticationForm(AuthenticationForm):
             )
 
 
+class AdministratorAuthenticationForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.is_superuser:
+            raise forms.ValidationError(
+                "This account does not have administrator access.",
+                code="not_administrator",
+            )
+
+
 def validate_source_file(upload):
     if Path(upload.name).suffix.lower() not in {".pdf", ".txt"}:
         raise forms.ValidationError("Choose a PDF or TXT file.")
