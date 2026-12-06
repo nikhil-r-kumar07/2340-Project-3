@@ -255,6 +255,21 @@ main.container { flex: 1; padding-top: 24px; padding-bottom: 24px; }
 .administrator-summary { grid-template-columns: minmax(140px, 1fr); min-width: 180px; }
 .administrator-actions { display: flex; flex-wrap: wrap; gap: 14px; padding: 22px; }
 .administrator-actions form { margin: 0; }
+/* Usage logs on the administrator dashboard */
+a.source-filter { display: inline-flex; align-items: center; text-decoration: none; }
+.usage-body { display: grid; gap: 20px; padding: 22px; }
+.usage-summary { grid-template-columns: repeat(5, minmax(110px, 1fr)); min-width: 0; }
+.usage-note { margin: 0; color: var(--muted); }
+.usage-note strong { color: var(--text); }
+.usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.usage-table-wrap { display: grid; gap: 20px; align-content: start; overflow-x: auto; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.usage-table caption { padding-bottom: 8px; font-weight: 700; text-align: left; }
+.usage-table th, .usage-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.usage-table th { color: var(--muted); font-size: 0.85rem; }
+.usage-table td.usage-document { white-space: normal; }
+.usage-hint { margin: -12px 0 0; color: var(--muted); font-size: 0.85rem; }
+.usage-pagination { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .developer-section {
   margin: 20px 0;
   overflow: hidden;

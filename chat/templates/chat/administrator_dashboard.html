@@ -46,5 +46,124 @@
       <button class="btn btn-primary" type="submit" data-busy-label="Reloading…">Reload Knowledge Base</button>
     </form>
   </section>
+
+  <section class="developer-section usage-logs" id="usage" aria-labelledby="usage-title">
+    <div class="section-heading">
+      <div>
+        <h3 id="usage-title">Usage logs</h3>
+        <p>How many questions the chatbot answered and how quickly. Question text is never stored.</p>
+      </div>
+    </div>
+
+    <nav class="source-filters" aria-label="Usage time range">
+      {% for key, label in usage.ranges %}
+        <a class="source-filter{% if key == usage.range %} is-active{% endif %}"
+           href="?range={{ key }}#usage"{% if key == usage.range %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="usage-body">
+      <div class="source-summary usage-summary" aria-label="Usage summary">
+        <div><strong>{{ usage.total }}</strong><span>Queries</span></div>
+        <div><strong>{{ usage.unique_sessions }}</strong><span>Unique visitors</span></div>
+        <div><strong>{% if usage.avg_response_ms is not None %}{{ usage.avg_response_ms }} ms{% else %}—{% endif %}</strong><span>Avg response time</span></div>
+        <div><strong>{% if usage.p95_response_ms is not None %}{{ usage.p95_response_ms }} ms{% else %}—{% endif %}</strong><span>95th percentile</span></div>
+        <div><strong>{{ usage.error_rate }}%</strong><span>Error rate ({{ usage.errors }})</span></div>
+      </div>
+
+      {% if usage.total %}
+        <p class="usage-note">
+          On average, document search took
+          <strong>{{ usage.avg_retrieval_ms|default_if_none:"—" }} ms</strong> and the language model took
+          <strong>{{ usage.avg_llm_ms|default_if_none:"—" }} ms</strong>.
+          {{ usage.no_passages }} answered question{{ usage.no_passages|pluralize }} found no matching document passages.
+        </p>
+
+        <div class="usage-grid">
+          <div class="usage-table-wrap">
+            <table class="usage-table">
+              <caption>Queries per day</caption>
+              <thead><tr><th scope="col">Day</th><th scope="col">Queries</th><th scope="col">Avg response</th></tr></thead>
+              <tbody>
+                {% for row in usage.per_day %}
+                  <tr><td>{{ row.day|date:"D, M j, Y" }}</td><td>{{ row.queries }}</td><td>{{ row.avg_ms }} ms</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <table class="usage-table">
+              <caption>Most cited documents</caption>
+              <thead><tr><th scope="col">Document</th><th scope="col">Answers citing it</th><th scope="col">Share</th></tr></thead>
+              <tbody>
+                {% for row in usage.cited_documents %}
+                  <tr><td class="usage-document">{{ row.title }}</td><td>{{ row.answers }}</td><td>{{ row.share }}%</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <p class="usage-hint">Share is out of all answered questions. One answer can cite several documents.</p>
+          </div>
+          <div class="usage-table-wrap">
+            <table class="usage-table">
+              <caption>By result</caption>
+              <thead><tr><th scope="col">Result</th><th scope="col">Queries</th></tr></thead>
+              <tbody>
+                {% for row in usage.by_status %}<tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>{% endfor %}
+              </tbody>
+            </table>
+            <table class="usage-table">
+              <caption>By question type</caption>
+              <thead><tr><th scope="col">Type</th><th scope="col">Queries</th></tr></thead>
+              <tbody>
+                {% for row in usage.by_intent %}<tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="usage-table-wrap">
+          <table class="usage-table">
+            <caption>Recent queries</caption>
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Result</th>
+                <th scope="col">Question type</th>
+                <th scope="col">Response</th>
+                <th scope="col">Search</th>
+                <th scope="col">Model</th>
+                <th scope="col">Sources cited</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in usage.recent %}
+                <tr>
+                  <td>{{ log.created_at|date:"M j, Y g:i:s A" }}</td>
+                  <td>{{ log.get_status_display }}</td>
+                  <td>{{ log.intent_label }}</td>
+                  <td>{{ log.response_ms }} ms</td>
+                  <td>{% if log.retrieval_ms is not None %}{{ log.retrieval_ms }} ms{% else %}—{% endif %}</td>
+                  <td>{% if log.llm_ms is not None %}{{ log.llm_ms }} ms{% else %}—{% endif %}</td>
+                  <td>{{ log.sources_cited }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if usage.recent.paginator.num_pages > 1 %}
+          <nav class="usage-pagination" aria-label="Recent queries pages">
+            {% if usage.recent.has_previous %}
+              <a class="btn btn-secondary" href="?range={{ usage.range }}&page={{ usage.recent.previous_page_number }}#usage">Newer</a>
+            {% endif %}
+            <span>Page {{ usage.recent.number }} of {{ usage.recent.paginator.num_pages }}</span>
+            {% if usage.recent.has_next %}
+              <a class="btn btn-secondary" href="?range={{ usage.range }}&page={{ usage.recent.next_page_number }}#usage">Older</a>
+            {% endif %}
+          </nav>
+        {% endif %}
+      {% else %}
+        <p class="usage-note">No questions have been asked in this time range yet.</p>
+      {% endif %}
+    </div>
+  </section>
 </section>
 {% endblock %}

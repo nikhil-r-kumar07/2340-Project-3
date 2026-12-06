@@ -5,6 +5,7 @@ Web pages and API endpoints for the chatbot.
 - ask:   receives a question, asks the model, returns the answer (Story 2)
 - reset: clears the conversation for the "New chat" button (Story 2)
 - display: saves the text size and high-contrast choices (Story 8)
+- administrator_dashboard: knowledge base actions (Story 11) and usage logs
 
 The conversation is stored in the user's session (a cookie-linked record in
 the database), so each visitor has their own chat without needing an account.
@@ -13,6 +14,7 @@ import json
 import logging
 import re
 import tempfile
+import time
 from pathlib import Path
 
 from django.contrib import messages
@@ -23,7 +25,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from . import rag
+from . import rag, usage
 from .forms import (
     PREPROCESSING_BOOLEAN_FIELDS,
     LocalSourceForm,
@@ -225,6 +227,10 @@ def administrator_dashboard(request):
     return render(request, "chat/administrator_dashboard.html", {
         "indexed_chunk_count": indexed_chunk_count,
         "index_count_available": index_count_available,
+        "usage": usage.usage_summary(
+            request.GET.get("range", usage.DEFAULT_RANGE),
+            request.GET.get("page", 1),
+        ),
     })
 
 
@@ -264,6 +270,9 @@ def ask(request):
             status=400,
         )
 
+    # Usage logging: time each step; only counts and timings are saved, never the text.
+    started = time.perf_counter()
+
     # 2. Build the message list: instructions + recent conversation + new question
     history = request.session.get("history", [])
     # TODO (Story 3/4): retrieve relevant Medicare passages here and include them + their sources.
@@ -273,10 +282,18 @@ def ask(request):
     except Exception:
         #dont fall back to an ungrounded answer if search breaks, just show an error
         logger.exception("Retrieval failed")
+        failed = time.perf_counter()
+        usage.log_query(
+            request,
+            status="retrieval_error",
+            response_ms=usage.elapsed_ms(started, failed),
+            retrieval_ms=usage.elapsed_ms(started, failed),
+        )
         return JsonResponse(
             {"error": "Sorry, I can't look up Medicare information right now. Please try again in a minute."},
             status=503,
         )
+    searched = time.perf_counter()
     intent = classify_question(question, previous, completion=chat_completion)
     sources = rag.number_sources(passages)
     recent = [{"role": m["role"], "content": m["content"]} for m in history[-HISTORY_LIMIT:]]
@@ -291,11 +308,22 @@ def ask(request):
     try:
         answer = chat_completion(messages)
     except LLMError:
+        failed = time.perf_counter()
+        usage.log_query(
+            request,
+            status="llm_error",
+            response_ms=usage.elapsed_ms(started, failed),
+            retrieval_ms=usage.elapsed_ms(started, searched),
+            llm_ms=usage.elapsed_ms(searched, failed),
+            intent=intent,
+            passages_found=len(passages),
+        )
         return JsonResponse(
             {"error": "Sorry, I'm having trouble answering right now. Please try again in a minute."},
             status=503,
         )
 
+    answered = time.perf_counter()
     answer = normalize_citations(answer)
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
     sources = [s for s in sources if s["number"] in cited]
@@ -307,6 +335,16 @@ def ask(request):
     ]
     request.session["history"] = history
 
+    usage.log_query(
+        request,
+        status="ok",
+        response_ms=usage.elapsed_ms(started, time.perf_counter()),
+        retrieval_ms=usage.elapsed_ms(started, searched),
+        llm_ms=usage.elapsed_ms(searched, answered),
+        intent=intent,
+        passages_found=len(passages),
+        sources=sources,
+    )
     return JsonResponse({"answer": answer, "sources": sources})
 
 def normalize_citations(answer):

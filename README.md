@@ -12,6 +12,7 @@ CS 2340 Project 3.
 - **Custom User Story 2:** a "Read aloud" button under each answer that reads it out loud.
 - **Story 9:** developers can test answer accuracy against a set of known Medicare questions.
 - **Story 11:** administrators can clear and reload the indexed knowledge base.
+- **Usage logs:** administrators can see how many questions were asked, when, and how fast they were answered.
 
 
 ## Tech stack
@@ -169,6 +170,14 @@ and the developer account.
 - Options: `--only <id>` runs one question, `--json results.json` saves the full report.
 - To add a question, add an entry to `eval_questions.json`. A unit test checks the file is valid.
 
+## Usage logs (administrators)
+- Every question the chatbot handles saves one `QueryLog` row (`chat/models.py`) with its time, result (answered, search error or model error), question type, total / search / model response time in milliseconds, how many passages were found and cited, and the titles of the documents the answer cited.
+- **The question and answer text are never stored**, since people may type personal health details. Visitors are counted with a keyed hash of their session, not their session ID.
+- Questions rejected as empty or too long are not logged. If saving a log fails, the chat still answers normally.
+- The **Usage logs** section of the administrator dashboard (`/administrator/`) shows totals, unique visitors, average and 95th-percentile response time, error rate, queries per day, counts by result and question type, the most cited documents (including catalog documents no answer has cited), and a paginated list of recent queries. Choose Last 24 hours, Last 7 days (default), Last 30 days or All time.
+- Logs are also visible, read-only, in Django Admin.
+- Run `python manage.py prune_logs --days 90` to delete entries older than 90 days.
+
 ## Project layout
 | File | What it does | Story |
 |---|---|---|
@@ -190,3 +199,8 @@ and the developer account.
 | `chat/evaluation.py` | Runs known questions through the pipeline and grades the answers | 9 |
 | `chat/management/commands/evaluate.py` | `manage.py evaluate`: accuracy report against known questions | 9 |
 | `data/eval_questions.json` | Known Medicare questions and their expected answers | 9 |
+| `chat/models.py`, `chat/admin.py` | `QueryLog` usage-log model and its read-only Django Admin page | Usage logs |
+| `chat/usage.py` | Saves usage logs and computes the dashboard statistics | Usage logs |
+| `chat/templates/chat/administrator_dashboard.html` | Administrator dashboard: knowledge base actions and usage logs | 11, Usage logs |
+| `chat/management/commands/prune_logs.py` | `manage.py prune_logs`: deletes old usage logs | Usage logs |
+| `chat/test_usage_logs.py` | Usage logging, statistics, access and pruning tests | Usage logs |
