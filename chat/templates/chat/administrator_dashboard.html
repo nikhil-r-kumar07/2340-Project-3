@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Administrator Dashboard | Medicare Helper{% endblock %}
+
+{% block header_actions %}
+  <a href="{% url 'index' %}" class="btn btn-secondary">Back to chat</a>
+  <form method="post" action="{% url 'administrator_logout' %}" class="header-form">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-secondary">Administrator logout</button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<section class="source-manager" aria-labelledby="administrator-dashboard-title">
+  <header class="developer-hero">
+    <div>
+      <p class="eyebrow">Administrator workspace</p>
+      <h2 id="administrator-dashboard-title">Knowledge base</h2>
+      <p>Review and manage the passages currently indexed for chatbot search.</p>
+    </div>
+    <div class="source-summary administrator-summary" aria-label="Knowledge base summary">
+      <div>
+        <strong>{% if index_count_available %}{{ indexed_chunk_count }}{% else %}—{% endif %}</strong>
+        <span>Indexed chunks</span>
+      </div>
+    </div>
+  </header>
+
+  {% if messages %}
+    <div class="source-messages" aria-live="polite">
+      {% for message in messages %}
+        <p class="source-message source-message-{{ message.tags }}">{{ message }}</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <section class="developer-section administrator-actions" aria-label="Knowledge base actions">
+    <form method="post" onsubmit="return confirm('Clear all indexed passages? Original source files and sources.json will be kept.');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="clear">
+      <button class="btn btn-secondary" type="submit">Clear Knowledge Base</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="reload">
+      <button class="btn btn-primary" type="submit" data-busy-label="Reloading…">Reload Knowledge Base</button>
+    </form>
+  </section>
+</section>
+{% endblock %}

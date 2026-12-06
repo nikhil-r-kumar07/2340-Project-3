@@ -68,6 +68,48 @@ class DeveloperLoginTests(TestCase):
         self.assertNotIn(SESSION_KEY, self.client.session)
 
 
+class AdministratorLoginTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin_user = get_user_model().objects.create_user(
+            username="administrator",
+            password="test-password",
+            is_staff=True,
+            is_superuser=True,
+        )
+        cls.staff_user = get_user_model().objects.create_user(
+            username="developer",
+            password="test-password",
+            is_staff=True,
+        )
+
+    def test_administrator_login_is_separate_from_developer_login(self):
+        response = self.client.get(reverse("administrator_login"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Administrator Login")
+        self.assertNotContains(response, "Developer Login")
+
+    def test_superuser_can_log_in_and_reach_dashboard(self):
+        response = self.client.post(
+            reverse("administrator_login"),
+            {"username": "administrator", "password": "test-password"},
+        )
+
+        self.assertRedirects(response, reverse("administrator_dashboard"))
+        self.assertEqual(self.client.session[SESSION_KEY], str(self.admin_user.pk))
+
+    def test_staff_developer_cannot_use_administrator_login(self):
+        response = self.client.post(
+            reverse("administrator_login"),
+            {"username": "developer", "password": "test-password"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This account does not have administrator access.")
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+
 class SourceManagementAuthorizationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -111,6 +153,127 @@ class SourceManagementAuthorizationTests(TestCase):
         self.assertNotContains(regular_user_response, reverse("manage_sources"))
         self.assertContains(anonymous_response, reverse("developer_login"))
         self.assertContains(regular_user_response, reverse("developer_login"))
+
+
+class AdministratorDashboardAuthorizationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff_user = get_user_model().objects.create_user(
+            username="developer",
+            password="test-password",
+            is_staff=True,
+        )
+
+    def test_anonymous_and_staff_users_cannot_view_or_change_knowledge_base(self):
+        self.client.force_login(self.staff_user)
+        with patch("chat.views.rag.reset_store") as reset_store, patch(
+            "chat.views.call_command"
+        ) as call_command:
+            get_response = self.client.get(reverse("administrator_dashboard"))
+            clear_response = self.client.post(
+                reverse("administrator_dashboard"),
+                {"action": "clear"},
+            )
+            reload_response = self.client.post(
+                reverse("administrator_dashboard"),
+                {"action": "reload"},
+            )
+
+        self.assertEqual(get_response.status_code, 403)
+        self.assertEqual(clear_response.status_code, 403)
+        self.assertEqual(reload_response.status_code, 403)
+        reset_store.assert_not_called()
+        call_command.assert_not_called()
+
+        self.client.logout()
+        with patch("chat.views.rag.reset_store") as reset_store:
+            response = self.client.post(
+                reverse("administrator_dashboard"),
+                {"action": "clear"},
+            )
+        self.assertEqual(response.status_code, 403)
+        reset_store.assert_not_called()
+
+
+class AdministratorDashboardTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin_user = get_user_model().objects.create_user(
+            username="administrator",
+            password="test-password",
+            is_staff=True,
+            is_superuser=True,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.admin_user)
+
+    @patch("chat.views.rag.get_collection")
+    def test_dashboard_displays_current_indexed_chunk_count(self, get_collection):
+        get_collection.return_value.count.return_value = 42
+
+        response = self.client.get(reverse("administrator_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "42")
+        self.assertContains(response, "Indexed chunks")
+        self.assertContains(response, "Clear Knowledge Base")
+        self.assertContains(response, "Reload Knowledge Base")
+        self.assertContains(
+            response,
+            "return confirm('Clear all indexed passages? Original source files and sources.json will be kept.');",
+        )
+
+    @patch("chat.views.call_command")
+    @patch("chat.views.rag.reset_store")
+    @patch("chat.views.rag.get_collection")
+    def test_clear_removes_index_and_keeps_source_catalog(
+        self,
+        get_collection,
+        reset_store,
+        call_command,
+    ):
+        get_collection.return_value.count.return_value = 0
+
+        response = self.client.post(
+            reverse("administrator_dashboard"),
+            {"action": "clear"},
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("administrator_dashboard"))
+        self.assertContains(response, "Knowledge base cleared.")
+        reset_store.assert_called_once_with()
+        call_command.assert_not_called()
+
+    @patch("chat.views.call_command")
+    @patch("chat.views.rag.get_collection")
+    def test_reload_uses_existing_ingestion_command(self, get_collection, call_command):
+        get_collection.return_value.count.return_value = 7
+
+        response = self.client.post(
+            reverse("administrator_dashboard"),
+            {"action": "reload"},
+            follow=True,
+        )
+
+        self.assertContains(response, "Knowledge base reloaded from all configured sources.")
+        call_command.assert_called_once_with("ingest")
+
+    @patch("chat.views.call_command", side_effect=CommandError("A source could not be fetched."))
+    @patch("chat.views.rag.get_collection")
+    def test_reload_failure_is_shown_to_administrator(self, get_collection, call_command):
+        get_collection.return_value.count.return_value = 7
+
+        with self.assertLogs("chat.views", level="ERROR"):
+            response = self.client.post(
+                reverse("administrator_dashboard"),
+                {"action": "reload"},
+                follow=True,
+            )
+
+        self.assertContains(response, "Knowledge base action failed:")
+        self.assertContains(response, "A source could not be fetched.")
 
 
 class ManageSourcesPageTests(TestCase):

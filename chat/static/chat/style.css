@@ -252,6 +252,9 @@ main.container { flex: 1; padding-top: 24px; padding-bottom: 24px; }
 .source-summary div + div { border-left: 1px solid var(--border); }
 .source-summary strong { color: var(--primary); font-size: 1.5rem; line-height: 1.2; }
 .source-summary span { color: var(--muted); font-size: 0.85rem; }
+.administrator-summary { grid-template-columns: minmax(140px, 1fr); min-width: 180px; }
+.administrator-actions { display: flex; flex-wrap: wrap; gap: 14px; padding: 22px; }
+.administrator-actions form { margin: 0; }
 .developer-section {
   margin: 20px 0;
   overflow: hidden;
