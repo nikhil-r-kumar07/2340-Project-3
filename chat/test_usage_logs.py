@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -181,12 +181,27 @@ class UsageSummaryTests(TestCase):
         per_day = usage_summary("7d")["per_day"]
         self.assertEqual([row["queries"] for row in per_day], [1, 2])
 
+    @override_settings(SLOW_RESPONSE_MS=500)
+    def test_slow_responses_are_counted_above_the_threshold(self):
+        make_log(response_ms=100)
+        make_log(response_ms=500)
+        make_log(response_ms=501)
+        make_log(response_ms=2000, status=QueryLog.STATUS_LLM_ERROR)
+
+        summary = usage_summary("7d")
+
+        self.assertEqual(summary["slow_threshold_ms"], 500)
+        self.assertEqual(summary["slow"], 2)
+        self.assertEqual(summary["slow_rate"], 50.0)
+        self.assertEqual(summary["per_day"][0]["slow"], 2)
+
     def test_empty_summary(self):
         summary = usage_summary()
         self.assertEqual(summary["total"], 0)
         self.assertIsNone(summary["avg_response_ms"])
         self.assertIsNone(summary["p95_response_ms"])
         self.assertEqual(summary["error_rate"], 0)
+        self.assertEqual(summary["slow_rate"], 0)
 
     @patch("chat.usage.rag.load_manifest", return_value=[
         {"title": "Medicare & You"}, {"title": "Medicare Costs"}, {"title": "Choosing a Medigap Policy"},
@@ -243,12 +258,27 @@ class UsageDashboardTests(TestCase):
         response = self.client.get(reverse("administrator_dashboard"), {"range": "24h"})
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Usage logs")
+        self.assertContains(response, "Usage and performance")
         self.assertContains(response, "1234 ms")
         self.assertContains(response, "Factual lookup")
         self.assertContains(response, "Most cited documents")
         self.assertContains(response, "Medicare Costs")
         self.assertContains(response, 'href="?range=24h#usage" aria-current="page"')
+
+    @override_settings(SLOW_RESPONSE_MS=5000)
+    def test_dashboard_flags_slow_and_failed_queries(self, get_collection):
+        get_collection.return_value.count.return_value = 0
+        make_log(response_ms=9000)
+        make_log(response_ms=200, status=QueryLog.STATUS_RETRIEVAL_ERROR)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("administrator_dashboard"))
+
+        self.assertContains(response, "Slow responses (1)")
+        self.assertContains(response, '9000 ms <span class="usage-flag">Slow</span>')
+        self.assertContains(response, '<tr class="usage-row-error">')
+        self.assertContains(response, "<strong>5000 ms</strong> count as slow")
+        self.assertNotContains(response, '200 ms <span class="usage-flag">')
 
     def test_dashboard_with_no_logs(self, get_collection):
         get_collection.return_value.count.return_value = 0

@@ -13,8 +13,9 @@ import math
 from collections import Counter
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -87,6 +88,8 @@ def usage_summary(range_key=DEFAULT_RANGE, page=1):
 
     total = logs.count()
     errors = logs.exclude(status=QueryLog.STATUS_OK).count()
+    slow_ms = settings.SLOW_RESPONSE_MS
+    slow = logs.filter(response_ms__gt=slow_ms).count()
     response_times = sorted(logs.values_list("response_ms", flat=True))
     averages = logs.aggregate(
         response=Avg("response_ms"),
@@ -97,7 +100,11 @@ def usage_summary(range_key=DEFAULT_RANGE, page=1):
     per_day = (
         logs.annotate(day=TruncDate("created_at"))
         .values("day")
-        .annotate(queries=Count("id"), avg_ms=Avg("response_ms"))
+        .annotate(
+            queries=Count("id"),
+            avg_ms=Avg("response_ms"),
+            slow=Count("id", filter=Q(response_ms__gt=slow_ms)),
+        )
         .order_by("-day")
     )
     status_labels = dict(QueryLog.STATUS_CHOICES)
@@ -123,6 +130,9 @@ def usage_summary(range_key=DEFAULT_RANGE, page=1):
         "avg_llm_ms": _round(averages["llm"]),
         "errors": errors,
         "error_rate": round(errors / total * 100, 1) if total else 0,
+        "slow_threshold_ms": slow_ms,
+        "slow": slow,
+        "slow_rate": round(slow / total * 100, 1) if total else 0,
         "no_passages": logs.filter(status=QueryLog.STATUS_OK, passages_found=0).count(),
         "per_day": [{**row, "avg_ms": _round(row["avg_ms"])} for row in per_day],
         "by_status": by_status,

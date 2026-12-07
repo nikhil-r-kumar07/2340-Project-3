@@ -141,3 +141,4 @@ EMBED_QUERY_PREFIX = os.getenv(
 )
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))  # passages given to the model per question
 RAG_MAX_DISTANCE = float(os.getenv("RAG_MAX_DISTANCE", "0.45"))  # ignore passages beyond this
+SLOW_RESPONSE_MS = int(os.getenv("SLOW_RESPONSE_MS", "5000"))  # dashboard flags answers slower than this

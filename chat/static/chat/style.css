@@ -260,10 +260,13 @@ main.container { flex: 1; padding-top: 24px; padding-bottom: 24px; }
 /* Usage logs on the administrator dashboard */
 a.source-filter { display: inline-flex; align-items: center; text-decoration: none; }
 .usage-body { display: grid; gap: 20px; padding: 22px; }
-.usage-summary { grid-template-columns: repeat(5, minmax(110px, 1fr)); min-width: 0; }
+.usage-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; }
+.usage-summary div:nth-child(3n + 1) { border-left: 0; }
+.usage-summary div:nth-child(n + 4) { border-top: 1px solid var(--border); }
+.usage-summary .usage-alert strong { color: var(--error-text); }
 .usage-note { margin: 0; color: var(--muted); }
 .usage-note strong { color: var(--text); }
-.usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 20px; }
 .usage-table-wrap { display: grid; gap: 20px; align-content: start; overflow-x: auto; }
 .usage-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .usage-table caption { padding-bottom: 8px; font-weight: 700; text-align: left; }
@@ -271,6 +274,9 @@ a.source-filter { display: inline-flex; align-items: center; text-decoration: no
 .usage-table th { color: var(--muted); font-size: 0.85rem; }
 .usage-table td.usage-document { white-space: normal; }
 .usage-hint { margin: -12px 0 0; color: var(--muted); font-size: 0.85rem; }
+.usage-row-error td { background: var(--error-bg); color: var(--error-text); }
+.usage-flag { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--error-bg); color: var(--error-text); font-size: 0.8rem; font-weight: 700; }
+.high-contrast .usage-flag { border: 1px solid var(--error-text); }
 .usage-pagination { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .developer-section {
   margin: 20px 0;

@@ -11,6 +11,7 @@ CS 2340 Project 3.
 - **Custom User Story 1:** bigger text (Normal / Large / Extra large) and a high-contrast mode, saved for each visitor.
 - **Custom User Story 2:** a "Read aloud" button under each answer that reads it out loud.
 - **Story 9:** developers can test answer accuracy against a set of known Medicare questions.
+- **Story 10:** administrators can monitor response times and failures, with slow answers (over `SLOW_RESPONSE_MS`, default 5000 ms) flagged on the dashboard.
 - **Story 11:** administrators can clear and reload the indexed knowledge base.
 - **Usage logs:** administrators can see how many questions were asked, when, and how fast they were answered.
 

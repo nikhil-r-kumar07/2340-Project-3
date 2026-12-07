@@ -15,8 +15,8 @@
   <header class="developer-hero">
     <div>
       <p class="eyebrow">Administrator workspace</p>
-      <h2 id="administrator-dashboard-title">Knowledge base</h2>
-      <p>Review and manage the passages currently indexed for chatbot search.</p>
+      <h2 id="administrator-dashboard-title">Dashboard</h2>
+      <p>Monitor how quickly and reliably the chatbot answers, and manage the passages indexed for search.</p>
     </div>
     <div class="source-summary administrator-summary" aria-label="Knowledge base summary">
       <div>
@@ -50,8 +50,8 @@
   <section class="developer-section usage-logs" id="usage" aria-labelledby="usage-title">
     <div class="section-heading">
       <div>
-        <h3 id="usage-title">Usage logs</h3>
-        <p>How many questions the chatbot answered and how quickly. Question text is never stored.</p>
+        <h3 id="usage-title">Usage and performance</h3>
+        <p>How many questions the chatbot answered, how quickly, and how often it failed. Question text is never stored.</p>
       </div>
     </div>
 
@@ -68,7 +68,8 @@
         <div><strong>{{ usage.unique_sessions }}</strong><span>Unique visitors</span></div>
         <div><strong>{% if usage.avg_response_ms is not None %}{{ usage.avg_response_ms }} ms{% else %}—{% endif %}</strong><span>Avg response time</span></div>
         <div><strong>{% if usage.p95_response_ms is not None %}{{ usage.p95_response_ms }} ms{% else %}—{% endif %}</strong><span>95th percentile</span></div>
-        <div><strong>{{ usage.error_rate }}%</strong><span>Error rate ({{ usage.errors }})</span></div>
+        <div{% if usage.slow %} class="usage-alert"{% endif %}><strong>{{ usage.slow_rate }}%</strong><span>Slow responses ({{ usage.slow }})</span></div>
+        <div{% if usage.errors %} class="usage-alert"{% endif %}><strong>{{ usage.error_rate }}%</strong><span>Error rate ({{ usage.errors }})</span></div>
       </div>
 
       {% if usage.total %}
@@ -76,6 +77,7 @@
           On average, document search took
           <strong>{{ usage.avg_retrieval_ms|default_if_none:"—" }} ms</strong> and the language model took
           <strong>{{ usage.avg_llm_ms|default_if_none:"—" }} ms</strong>.
+          Responses slower than <strong>{{ usage.slow_threshold_ms }} ms</strong> count as slow.
           {{ usage.no_passages }} answered question{{ usage.no_passages|pluralize }} found no matching document passages.
         </p>
 
@@ -83,10 +85,10 @@
           <div class="usage-table-wrap">
             <table class="usage-table">
               <caption>Queries per day</caption>
-              <thead><tr><th scope="col">Day</th><th scope="col">Queries</th><th scope="col">Avg response</th></tr></thead>
+              <thead><tr><th scope="col">Day</th><th scope="col">Queries</th><th scope="col">Avg response</th><th scope="col">Slow</th></tr></thead>
               <tbody>
                 {% for row in usage.per_day %}
-                  <tr><td>{{ row.day|date:"D, M j, Y" }}</td><td>{{ row.queries }}</td><td>{{ row.avg_ms }} ms</td></tr>
+                  <tr><td>{{ row.day|date:"D, M j, Y" }}</td><td>{{ row.queries }}</td><td>{{ row.avg_ms }} ms</td><td>{{ row.slow }}</td></tr>
                 {% endfor %}
               </tbody>
             </table>
@@ -135,11 +137,11 @@
             </thead>
             <tbody>
               {% for log in usage.recent %}
-                <tr>
+                <tr{% if log.status != "ok" %} class="usage-row-error"{% endif %}>
                   <td>{{ log.created_at|date:"M j, Y g:i:s A" }}</td>
                   <td>{{ log.get_status_display }}</td>
                   <td>{{ log.intent_label }}</td>
-                  <td>{{ log.response_ms }} ms</td>
+                  <td>{{ log.response_ms }} ms{% if log.response_ms > usage.slow_threshold_ms %} <span class="usage-flag">Slow</span>{% endif %}</td>
                   <td>{% if log.retrieval_ms is not None %}{{ log.retrieval_ms }} ms{% else %}—{% endif %}</td>
                   <td>{% if log.llm_ms is not None %}{{ log.llm_ms }} ms{% else %}—{% endif %}</td>
                   <td>{{ log.sources_cited }}</td>
