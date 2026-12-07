@@ -8,8 +8,9 @@ CS 2340 Project 3.
 - **Story 2:** ask natural-language Medicare questions and get relevant answers.
 - **Story 3:** answers are grounded in official Medicare.gov documents.
 - **Story 4:** each answer lists the documents and pages it came from, with links to them.
-- **Story 8:** bigger text (Normal / Large / Extra large) and a high-contrast mode, saved for each visitor.
-- **Story 9:** a "Read aloud" button under each answer that reads it out loud.
+- **Custom User Story 1:** bigger text (Normal / Large / Extra large) and a high-contrast mode, saved for each visitor.
+- **Custom User Story 2:** a "Read aloud" button under each answer that reads it out loud.
+- **Story 9:** developers can test answer accuracy against a set of known Medicare questions.
 - **Story 11:** administrators can clear and reload the indexed knowledge base.
 
 
@@ -100,6 +101,11 @@ python manage.py test chat
 ```
 The tests use a fake model, so they need no internet connection or API key. They also use fake search so they need no `manage.py ingest`.
 
+To check answer accuracy against known questions (needs ingested documents and an LLM key):
+```bash
+python manage.py evaluate
+```
+
 ## Deployment
 Production deployment is configured for
 `https://medicarehelper.pythonanywhere.com`. Follow
@@ -142,19 +148,26 @@ and the developer account.
 5. Ingest/re-ingest delegates to the `ingest` command, which chunks and embeds the selected content into ChromaDB.
 6. Removal deletes the manifest entry, stored file, and indexed passages.
 
-## Display settings (Story 8)
+## Display settings (Custom User Story 1)
 - The bar above the chat has **Text size** (Normal / Large / Extra large) and **High contrast** buttons.
 - Clicking one changes the page right away (`chat.js` swaps a class on `<html>`) and saves it with `POST /api/display/`.
 - The choice is kept in the session, like the chat history, so it stays after a reload or "New chat".
 - `base.html` adds the saved classes on the server, so the page never flashes the default look first.
 - In `style.css` the modes only override variables: `--text-scale` grows everything sized in `rem`, and `.high-contrast` swaps the colors to black, white and yellow.
 
-## Read aloud (Story 9)
+## Read aloud (Custom User Story 2)
 - Every answer from Medicare Helper has a **Read aloud** button. While it reads, the button turns into **Stop reading**.
 - It uses the browser's built-in voice (the Web Speech API), so there is no extra package, API key or cost.
 - Citation numbers like [1] are skipped, and the voice reads a little slower than normal (`READING_RATE` in `chat.js`).
 - Answers are read one sentence at a time because Chrome stops long speech after about 15 seconds.
 - If a browser can't speak, the button stays hidden.
+
+## Accuracy testing (Story 9)
+- `data/eval_questions.json` holds 10 Medicare questions with known answers, including 2 the bot should decline (off-topic or something that isn't in the documents).
+- `python manage.py evaluate` asks each one through the same steps as the chat (search, intent, prompt, LLM) and checks if the right document was found, the answer has the key facts. It also checks if it avoids forbidden words and its citations point to real passages.
+- It prints PASS/FAIL for each question with the reason and accuracy stats like retrieval hit rate. It fails if accuracy is below 80%.
+- Options: `--only <id>` runs one question, `--json results.json` saves the full report.
+- To add a question, add an entry to `eval_questions.json`. A unit test checks the file is valid.
 
 ## Project layout
 | File | What it does | Story |
@@ -163,14 +176,17 @@ and the developer account.
 | `config/urls.py`, `chat/urls.py` | URL routes | 1 |
 | `templates/base.html` | Page shell: header, footer, disclaimer | 1 |
 | `chat/templates/chat/index.html` | Chat page | 1 |
-| `chat/static/chat/style.css` | Styles: large text, high legibility, mobile-friendly, text-size and high-contrast modes, Read aloud button | 1, 8, 9 |
-| `chat/static/chat/chat.js` | Sends questions and shows answers without reloading; display settings buttons; Read aloud | 1, 8, 9 |
-| `chat/views.py` | Chat APIs and staff-only source management | 2, 8 |
+| `chat/static/chat/style.css` | Styles: large text, high legibility, mobile-friendly, text-size and high-contrast modes, Read aloud button | 1, CS1, CS2 |
+| `chat/static/chat/chat.js` | Sends questions and shows answers without reloading; display settings buttons; Read aloud | 1, CS1, CS2 |
+| `chat/views.py` | Chat APIs and staff-only source management | 2, CS1 |
 | `chat/forms.py` | Validation for local files, public URLs, and source updates | 3 |
 | `chat/templates/chat/manage_sources.html` | Staff source-management page | 3 |
 | `chat/llm.py` | The only code that talks to the LLM | 2 |
 | `chat/prompts.py` | System prompt: plain language, Medicare-only, safe | 2 |
-| `chat/tests.py`, `chat/test_sources_ui.py`, `chat/test_ingestion.py` | Automated chat, authorization, source, and ingestion tests | 2-4, 8, 9 |
+| `chat/tests.py`, `chat/test_sources_ui.py`, `chat/test_ingestion.py`, `chat/test_evaluation.py` | Automated chat, authorization, source, ingestion, and accuracy-grading tests | 2-4, 9, CS1, CS2 |
 | `chat/rag.py` | Embeddings, ChromaDB, chunking, search | 3 |
 | `chat/management/commands/ingest.py` | `manage.py ingest`: loads `data/` into ChromaDB | 3 |
 | `data/sources.json`, `data/docs/` | The curated Medicare.gov dataset | 3 |
+| `chat/evaluation.py` | Runs known questions through the pipeline and grades the answers | 9 |
+| `chat/management/commands/evaluate.py` | `manage.py evaluate`: accuracy report against known questions | 9 |
+| `data/eval_questions.json` | Known Medicare questions and their expected answers | 9 |

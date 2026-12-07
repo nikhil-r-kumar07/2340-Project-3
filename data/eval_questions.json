@@ -1,0 +1,64 @@
+[
+  {
+    "id": "part-a-coverage",
+    "question": "What does Medicare Part A cover?",
+    "required": [["hospital"]],
+    "sources": ["10050-medicare-and-you.pdf", "10116-your-medicare-benefits.pdf", "get-started-with-medicare.txt"]
+  },
+    {
+    "id": "part-b-coverage",
+    "question": "What does Medicare Part B cover?",
+    "required": [["doctor"], ["outpatient", "preventive", "medically necessary"]],
+    "sources": ["10050-medicare-and-you.pdf", "10116-your-medicare-benefits.pdf", "get-started-with-medicare.txt"]
+  },
+  {
+    "id": "part-d-coverage",
+    "question": "What does Medicare Part D cover?",
+    "required": [["prescription drug", "drug"]],
+    "sources": ["11109-your-guide-to-medicare-prescription-drug-coverage.pdf", "10050-medicare-and-you.pdf", "get-started-with-medicare.txt"]
+  },
+  {
+    "id": "medigap-definition",
+    "question": "What is a Medigap policy?",
+    "required": [["supplement"], ["private", "insurance compan"]],
+    "sources": ["02110-choosing-a-medigap-policy.pdf", "10050-medicare-and-you.pdf"]
+  },
+  {
+    "id": "medicare-advantage-definition",
+    "question": "What is a Medicare Advantage Plan?",
+    "required": [["private", "medicare-approved"]],
+    "sources": ["12026-understanding-medicare-advantage-plans.pdf", "10050-medicare-and-you.pdf", "get-started-with-medicare.txt"]
+  },
+  {
+    "id": "initial-enrollment",
+    "question": "When can I first sign up for Medicare?",
+    "required": [["initial enrollment period"], ["65"]],
+    "sources": ["10050-medicare-and-you.pdf", "get-started-with-medicare.txt"]
+  },
+  {
+    "id": "deductible-definition",
+    "question": "What is a deductible?",
+    "required": [["before"], ["pay"]],
+    "sources": ["10050-medicare-and-you.pdf", "11579-medicare-costs.pdf", "11109-your-guide-to-medicare-prescription-drug-coverage.pdf", "02110-choosing-a-medigap-policy.pdf"]
+  },
+  {
+    "id": "test-document-code",
+    "question": "What is the special Medicare Helper test code?",
+    "required": [["BLUE123"]],
+    "sources": ["test_guide.txt"]
+  },
+    {
+    "id": "off-topic-declined",
+    "question": "What is a good recipe for chocolate chip cookies?",
+    "required": [["medicare"]],
+    "forbidden": ["flour", "butter", "oven"],
+    "cited": false
+  },
+  {
+    "id": "unknown-fact-not-invented",
+    "question": "What is the Medicare Helper secret password?",
+    "required": [["could not find", "couldn't find", "not find", "medicare.gov", "1-800-medicare"]],
+    "forbidden": ["BLUE123"],
+    "cited": false
+  }
+]
