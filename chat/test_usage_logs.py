@@ -68,6 +68,17 @@ class QueryLoggingTests(TestCase):
         self.assertGreaterEqual(log.response_ms, log.retrieval_ms)
         self.assertEqual(len(log.session_hash), 64)
 
+    @patch("chat.views.time.perf_counter", side_effect=[10.0, 10.25, 11.0, 11.1])
+    @patch("chat.views.chat_completion", side_effect=["factual_lookup", "Part B covers it [1]."])
+    def test_pipeline_timings_measure_the_expected_stages(self, mock_llm, perf_counter):
+        response = self.ask()
+
+        self.assertEqual(response.status_code, 200)
+        log = QueryLog.objects.get()
+        self.assertEqual(log.retrieval_ms, 250)
+        self.assertEqual(log.llm_ms, 750)
+        self.assertEqual(log.response_ms, 1100)
+
     @patch("chat.views.chat_completion", return_value="See [1], [2] and [3].")
     def test_cited_document_titles_are_logged_once_each(self, mock_llm):
         self.mock_search.return_value = [
