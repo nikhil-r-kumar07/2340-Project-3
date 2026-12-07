@@ -6,7 +6,7 @@ so tests run offline, fast, and without using up API rate limits.
 Run with:  python manage.py test chat
 """
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -14,7 +14,7 @@ from django.urls import reverse
 from .llm import LLMError
 from . import rag
 from .llm import LLMError
-from .prompts import build_system_prompt
+from .prompts import build_system_prompt, classify_question
 
 
 #fake default search result to use in tests
@@ -108,6 +108,17 @@ class AskApiTests(TestCase):
         self.assertIn("Part B covers doctor visits.", system_prompt)
         self.assertIn("[1]", system_prompt)
         self.assertIn("ONLY", system_prompt)
+
+    @patch(
+        "chat.views.chat_completion",
+        side_effect=["explanation", "Part B explained [1]."],
+    )
+    def test_question_selects_prompt_profile_at_runtime(self, mock_llm):
+        self.post_question("Tell me more about how Medicare Part B works.")
+        system_prompt = mock_llm.call_args[0][0][0]["content"]
+        self.assertIn("Question type: explanation or comparison.", system_prompt)
+        classifier_call = mock_llm.call_args_list[0]
+        self.assertEqual(classifier_call.kwargs["temperature"], 0)
 
     @patch("chat.views.chat_completion", return_value="I couldn't find that.")
     def test_no_matching_passages_tells_model_not_to_guess(self, mock_llm):
@@ -277,6 +288,55 @@ class RagHelperTests(TestCase):
         prompt = build_system_prompt(passages)
         self.assertIn("[1] (from \"Medicare & You\", page 5)\nAlpha text.", prompt)
         self.assertIn("[2] (from \"Medicare & You\", page 9)\nBeta text.", prompt)
+
+    def test_questions_are_classified_by_intent(self):
+        self.assertEqual(classify_question("What is the Part B deductible?"), "factual_lookup")
+        self.assertEqual(
+            classify_question("Explain the difference between Medicare and Medicare Advantage."),
+            "explanation",
+        )
+        self.assertEqual(
+            classify_question("Write a short dialogue explaining Medicare enrollment."),
+            "creative",
+        )
+
+    def test_semantic_classifier_accepts_each_valid_label(self):
+        for expected in ("factual_lookup", "explanation", "creative"):
+            completion = Mock(return_value=expected)
+            self.assertEqual(
+                classify_question(
+                    "A question without matching keywords",
+                    "Earlier Medicare question",
+                    completion,
+                ),
+                expected,
+            )
+            messages = completion.call_args.args[0]
+            self.assertIn("Earlier Medicare question", messages[1]["content"])
+            self.assertEqual(completion.call_args.kwargs["temperature"], 0)
+
+    def test_malformed_classifier_output_uses_deterministic_fallback(self):
+        completion = Mock(return_value="The intent is probably creative.")
+        self.assertEqual(
+            classify_question("Explain Medicare Part A.", completion=completion),
+            "explanation",
+        )
+
+    def test_classifier_failure_uses_deterministic_fallback(self):
+        completion = Mock(side_effect=LLMError("unavailable"))
+        self.assertEqual(
+            classify_question("Write a Medicare dialogue.", completion=completion),
+            "creative",
+        )
+
+    def test_system_prompt_uses_the_selected_intent_profile(self):
+        factual = build_system_prompt([], "factual_lookup")
+        explanation = build_system_prompt([], "explanation")
+        creative = build_system_prompt([], "creative")
+
+        self.assertIn("Question type: factual lookup.", factual)
+        self.assertIn("Question type: explanation or comparison.", explanation)
+        self.assertIn("Question type: requested example or creative format.", creative)
 
 
 # Story 8: larger text and high-contrast display settings

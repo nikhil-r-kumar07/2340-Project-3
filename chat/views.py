@@ -31,7 +31,7 @@ from .forms import (
     UrlSourceForm,
 )
 from .llm import LLMError, chat_completion
-from .prompts import build_system_prompt
+from .prompts import build_system_prompt, classify_question
 
 logger = logging.getLogger(__name__)
 
@@ -277,11 +277,12 @@ def ask(request):
             {"error": "Sorry, I can't look up Medicare information right now. Please try again in a minute."},
             status=503,
         )
+    intent = classify_question(question, previous, completion=chat_completion)
     sources = rag.number_sources(passages)
     recent = [{"role": m["role"], "content": m["content"]} for m in history[-HISTORY_LIMIT:]]
     
     messages = (
-        [{"role": "system", "content": build_system_prompt(passages)}]
+        [{"role": "system", "content": build_system_prompt(passages, intent)}]
         + recent
         + [{"role": "user", "content": question}]
     )

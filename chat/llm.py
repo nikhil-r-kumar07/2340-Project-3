@@ -16,7 +16,7 @@ class LLMError(Exception):
     """Raised when the model can't be reached or returns something unexpected."""
 
 
-def chat_completion(messages):
+def chat_completion(messages, temperature=0.3):
     """
     Send a list of chat messages to the model and return its reply as text.
 
@@ -33,7 +33,7 @@ def chat_completion(messages):
     payload = {
         "model": settings.LLM_MODEL,
         "messages": messages,
-        "temperature": 0.3,  # lower = more consistent, factual answers
+        "temperature": temperature,
     }
     if settings.LLM_REASONING_EFFORT:  # only for reasoning models like gpt-oss
         payload["reasoning_effort"] = settings.LLM_REASONING_EFFORT
