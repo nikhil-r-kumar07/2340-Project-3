@@ -116,7 +116,9 @@ main.container { flex: 1; padding-top: 24px; padding-bottom: 24px; }
 
 /* ---------- Buttons ---------- */
 .btn {
+  display: inline-flex; align-items: center; justify-content: center;
   font: inherit; font-weight: 700;
+  line-height: 1.2; text-align: center; text-decoration: none;
   min-height: 52px; padding: 0 22px;
   border-radius: 10px; border: 2px solid transparent;
   cursor: pointer;
