@@ -15,6 +15,7 @@ Run:  python manage.py evaluate
 """
 import json
 import re
+import time
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -121,11 +122,13 @@ def grade(case, answer, passages, titles_by_file):
             result.problems.append("answer cites sources for a question it should decline")
     return result
 #ask every question in the evaluation and grade. one wrong answer won't stop the whole thing
-def run_evaluation(cases, answer_fn=None):
+def run_evaluation(cases, answer_fn=None, delay=0):
     answer_fn = answer_fn or answer_question
     titles_by_file = {source["file"]: source["title"] for source in rag.load_manifest()}
     results = []
-    for case in cases:
+    for index, case in enumerate(cases):
+        if delay and index:
+            time.sleep(delay)
         try:
             answer, passages = answer_fn(case["question"])
         except Exception as error:  # LLM down, ChromaDB missing, etc.

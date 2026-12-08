@@ -22,6 +22,7 @@ class Command(BaseCommand):
                             help="Run only this case id (repeatable).")
         parser.add_argument("--json", dest="json_path",
                             help="Also save the full results to this JSON file.")
+        parser.add_argument("--delay", type=float, default=0,help="Seconds to wait between questions (avoids API rate limits).")
     #loading and running
     def handle(self, *args, **options):
         try:
@@ -34,7 +35,7 @@ class Command(BaseCommand):
             if not cases:
                 raise CommandError("No case matches --only.")
 
-        results = evaluation.run_evaluation(cases)
+        results = evaluation.run_evaluation(cases, delay = options["delay"])
         #printing the report
         for result in results:
             if result.passed:
