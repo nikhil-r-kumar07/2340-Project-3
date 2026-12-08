@@ -37,6 +37,7 @@ urlpatterns = [
     ),
     path("sources/", views.manage_sources, name="manage_sources"),
     path("developer/accuracy/", views.accuracy_results, name="accuracy_results"),
+    path("api/accuracy/<str:case_id>/", views.run_accuracy_case, name="run_accuracy_case"),
     path("api/ask/", views.ask, name="ask"),
     path("api/reset/", views.reset, name="reset"),
     path("api/display/", views.display, name="display"),

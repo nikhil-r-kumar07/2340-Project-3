@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Accuracy Results | Medicare Helper{% endblock %}
 
@@ -7,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<!-- Story 9: results of the last "python manage.py evaluate" run -->
+<!-- Story 9: run the known questions and watch each result come in -->
 <section class="source-manager">
   <header class="developer-hero">
     <div>
@@ -15,53 +16,53 @@
       <h2>Accuracy results</h2>
       <p>Known questions, graded on retrieval, key facts, forbidden words and citations.</p>
     </div>
-    {% if report %}
-      <div class="source-summary">
-        <div><strong>{{ report.summary.passed }}/{{ report.summary.total }}</strong><span>Passed</span></div>
-        <div><strong>{% widthratio report.summary.accuracy 1 100 %}%</strong><span>Accuracy</span></div>
-        <div><strong>{% widthratio report.summary.retrieval_hit_rate 1 100 %}%</strong><span>Retrieval</span></div>
-      </div>
-    {% endif %}
+    <div class="source-summary">
+      <div><strong id="summary-passed">{% if report %}{{ report.summary.passed }}/{{ report.summary.total }}{% else %}–{% endif %}</strong><span>Passed</span></div>
+      <div><strong id="summary-accuracy">{% if report %}{% widthratio report.summary.accuracy 1 100 %}%{% else %}–{% endif %}</strong><span>Accuracy</span></div>
+      <div><strong id="summary-retrieval">{% if report %}{% widthratio report.summary.retrieval_hit_rate 1 100 %}%{% else %}–{% endif %}</strong><span>Retrieval</span></div>
+    </div>
   </header>
 
-  {% if not report %}
-    <p class="source-message source-message-error">
-      No results yet. Run <code>python manage.py evaluate --json data/eval_results.json</code> on the server, then refresh this page.
-    </p>
-  {% else %}
-    <section class="developer-section">
-      <div class="section-heading">
-        <div>
-          <h3>Last run: {{ last_run|date:"M j, Y g:i A" }}</h3>
-          <p>To update, run <code>python manage.py evaluate --json data/eval_results.json</code> and refresh.</p>
-        </div>
+  <section class="developer-section">
+    <div class="section-heading">
+      <div>
+        <h3>{% if last_run %}Last run: {{ last_run|date:"M j, Y g:i A" }}{% else %}Not run yet{% endif %}</h3>
+        <p id="run-status">Press Run to ask every question again. It waits between questions so the AI service doesn't rate-limit us.</p>
       </div>
-      <div class="usage-table-wrap">
-        <table class="usage-table">
-          <thead>
-            <tr><th>Question</th><th>Result</th><th>Details</th></tr>
-          </thead>
-          <tbody>
-            {% for result in report.results %}
-              <tr>
-                <td class="usage-document">{{ result.question }}</td>
-                <td>
-                  {% if result.passed %}
-                    <span class="status-pill status-indexed">Pass</span>
-                  {% else %}
-                    <span class="status-pill status-pending">Fail</span>
-                  {% endif %}
-                </td>
-                <td class="usage-document">
-                  {% if result.error %}{{ result.error }}{% endif %}
-                  {{ result.problems|join:" · " }}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {% endif %}
+      {% csrf_token %}
+      <button type="button" id="run-accuracy" class="btn btn-primary">Run accuracy test</button>
+    </div>
+    <div class="usage-table-wrap">
+      <table class="usage-table">
+        <thead>
+          <tr><th>Question</th><th>Result</th><th>Details</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr data-run-url="{% url 'run_accuracy_case' row.case.id %}">
+              <td class="usage-document">{{ row.case.question }}</td>
+              <td>
+                {% if not row.result %}
+                  <span class="status-pill status-unknown">Not run</span>
+                {% elif row.result.passed %}
+                  <span class="status-pill status-indexed">Pass</span>
+                {% else %}
+                  <span class="status-pill status-pending">Fail</span>
+                {% endif %}
+              </td>
+              <td class="usage-document case-details">
+                {% if row.result.error %}{{ row.result.error }}{% endif %}
+                {{ row.result.problems|join:" · " }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'chat/accuracy.js' %}"></script>
 {% endblock %}

@@ -6,7 +6,10 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+
 
 from chat import evaluation, rag
 
@@ -115,3 +118,36 @@ class EvaluateCommandTests(SimpleTestCase):
         with patch("chat.evaluation.run_evaluation", return_value=self.fake_results(False)):
             with self.assertRaises(CommandError):
                 call_command("evaluate", stdout=StringIO())
+
+class AccuracyPageTests(TestCase):
+    # the developer page with the Run button, and the endpoint it calls per question
+    def setUp(self):
+        developer = get_user_model().objects.create_user(
+            "dev", password="pw", is_staff=True)
+        self.client.force_login(developer)
+
+    def test_visitors_cannot_run_questions(self):
+        self.client.logout()
+        response = self.client.post(reverse("run_accuracy_case", args=["part-a-coverage"]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_page_lists_every_known_question(self):
+        response = self.client.get(reverse("accuracy_results"))
+        self.assertContains(response, "Run accuracy test")
+        for case in evaluation.load_cases():
+            self.assertContains(response, case["question"])
+
+    @patch("chat.evaluation.answer_question")
+    def test_run_endpoint_grades_one_question(self, fake_answer):
+        fake_answer.return_value = (
+            "Part A covers inpatient hospital stays [1].",
+            [passage(title="Medicare & You (official handbook)")],
+        )
+        response = self.client.post(reverse("run_accuracy_case", args=["part-a-coverage"]))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("passed", response.json())
+        fake_answer.assert_called_once()
+
+    def test_unknown_question_is_404(self):
+        response = self.client.post(reverse("run_accuracy_case", args=["nope"]))
+        self.assertEqual(response.status_code, 404)

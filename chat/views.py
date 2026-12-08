@@ -238,6 +238,7 @@ def administrator_dashboard(request):
 def accuracy_results(request):
     if not request.user.is_authenticated or not request.user.is_staff:
         raise PermissionDenied
+    from . import evaluation  # imported here, not at the top: evaluation.py imports views.py
 
     results_path = settings.DATA_DIR / "eval_results.json"
     try:
@@ -245,11 +246,33 @@ def accuracy_results(request):
         last_run = datetime.fromtimestamp(results_path.stat().st_mtime)
     except (OSError, json.JSONDecodeError):
         report, last_run = None, None
+    # match each known question with its result from the last saved run (if any)
+    saved = {result["case_id"]: result for result in report["results"]} if report else {}
+    rows = [{"case": case, "result": saved.get(case["id"])} for case in evaluation.load_cases()]
     return render(request, "chat/accuracy_results.html", {
         "report": report,
         "last_run": last_run,
+        "rows": rows,
     })
 
+
+@require_POST
+def run_accuracy_case(request, case_id):
+    # runs ONE known question through the real pipeline and grades it; the page calls this once per question
+    if not request.user.is_authenticated or not request.user.is_staff:
+        raise PermissionDenied
+    from . import evaluation
+
+    case = next((c for c in evaluation.load_cases() if c["id"] == case_id), None)
+    if case is None:
+        return JsonResponse({"error": "Unknown question."}, status=404)
+    result = evaluation.run_evaluation([case])[0]
+    return JsonResponse({
+        "passed": result.passed,
+        "checks": result.checks,
+        "problems": result.problems,
+        "error": result.error,
+    })
 def _append_preprocessing_args(command_args, cleaned_data, submitted_data):
     for field in PREPROCESSING_BOOLEAN_FIELDS:
         if field in submitted_data:
