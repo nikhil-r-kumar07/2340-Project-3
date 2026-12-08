@@ -5,6 +5,7 @@
 
 {% block header_actions %}
   <a href="{% url 'index' %}" class="btn btn-secondary">Back to chat</a>
+    <a href="{% url 'accuracy_results' %}" class="btn btn-secondary">Accuracy results</a>
   <form method="post" action="{% url 'developer_logout' %}" class="header-form">
     {% csrf_token %}
     <button type="submit" class="btn btn-secondary">Developer logout</button>

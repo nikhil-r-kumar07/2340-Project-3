@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Accuracy Results | Medicare Helper{% endblock %}
+
+{% block header_actions %}
+  <a href="{% url 'manage_sources' %}" class="btn btn-secondary">Back to Manage Sources</a>
+{% endblock %}
+
+{% block content %}
+<!-- Story 9: results of the last "python manage.py evaluate" run -->
+<section class="source-manager">
+  <header class="developer-hero">
+    <div>
+      <p class="eyebrow">Developer workspace</p>
+      <h2>Accuracy results</h2>
+      <p>Known questions, graded on retrieval, key facts, forbidden words and citations.</p>
+    </div>
+    {% if report %}
+      <div class="source-summary">
+        <div><strong>{{ report.summary.passed }}/{{ report.summary.total }}</strong><span>Passed</span></div>
+        <div><strong>{% widthratio report.summary.accuracy 1 100 %}%</strong><span>Accuracy</span></div>
+        <div><strong>{% widthratio report.summary.retrieval_hit_rate 1 100 %}%</strong><span>Retrieval</span></div>
+      </div>
+    {% endif %}
+  </header>
+
+  {% if not report %}
+    <p class="source-message source-message-error">
+      No results yet. Run <code>python manage.py evaluate --json data/eval_results.json</code> on the server, then refresh this page.
+    </p>
+  {% else %}
+    <section class="developer-section">
+      <div class="section-heading">
+        <div>
+          <h3>Last run: {{ last_run|date:"M j, Y g:i A" }}</h3>
+          <p>To update, run <code>python manage.py evaluate --json data/eval_results.json</code> and refresh.</p>
+        </div>
+      </div>
+      <div class="usage-table-wrap">
+        <table class="usage-table">
+          <thead>
+            <tr><th>Question</th><th>Result</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            {% for result in report.results %}
+              <tr>
+                <td class="usage-document">{{ result.question }}</td>
+                <td>
+                  {% if result.passed %}
+                    <span class="status-pill status-indexed">Pass</span>
+                  {% else %}
+                    <span class="status-pill status-pending">Fail</span>
+                  {% endif %}
+                </td>
+                <td class="usage-document">
+                  {% if result.error %}{{ result.error }}{% endif %}
+                  {{ result.problems|join:" · " }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+</section>
+{% endblock %}

@@ -24,6 +24,8 @@ from django.core.management.base import CommandError
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
+from datetime import datetime
+from django.conf import settings 
 
 from . import rag, usage
 from .forms import (
@@ -233,6 +235,20 @@ def administrator_dashboard(request):
         ),
     })
 
+def accuracy_results(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        raise PermissionDenied
+
+    results_path = settings.DATA_DIR / "eval_results.json"
+    try:
+        report = json.loads(results_path.read_text(encoding="utf-8"))
+        last_run = datetime.fromtimestamp(results_path.stat().st_mtime)
+    except (OSError, json.JSONDecodeError):
+        report, last_run = None, None
+    return render(request, "chat/accuracy_results.html", {
+        "report": report,
+        "last_run": last_run,
+    })
 
 def _append_preprocessing_args(command_args, cleaned_data, submitted_data):
     for field in PREPROCESSING_BOOLEAN_FIELDS:
